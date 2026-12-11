@@ -1,0 +1,113 @@
+<!doctype html><meta charset="utf-8"><title>Local Easy Apply tests</title>
+<div id="job"><a id="apply" href="https://example.test/apply">Apply</a></div>
+<div id="fixture"></div><pre id="results">RUNNING</pre>
+<script src="../applications.js"></script>
+<script src="../traversal.js"></script>
+<script>
+(async () => {
+  const log = [], fixture = document.getElementById('fixture');
+  const assert = (condition, message) => { if (!condition) throw Error(message); };
+  const test = async (name, run) => { await run(); log.push(name); };
+  let jobId = '123', clicks = 0, api;
+  function reset(sleep = async () => {}) {
+    fixture.innerHTML = ''; jobId = '123'; clicks = 0;
+    api = LjtcApplications.create({ doc: document, currentJobId: () => jobId, surface: () => document.getElementById('job'), sleep });
+    assert(api.begin('123').ok, 'begin');
+  }
+  function modal(body) { fixture.innerHTML = `<div role="dialog"><h2>Apply to Example</h2><div class="jobs-easy-apply-content">${body}</div></div>`; }
+  function replace(body) { document.querySelector('.jobs-easy-apply-content').innerHTML = body; }
+  function field(state, title) { const found = state.fields.find(f => f.label === title); assert(found, 'missing field ' + title); return found.fieldId; }
+  try {
+    await test('get form waits through empty native modal mounting before returning fields', async () => {
+      let ticks = 0;
+      reset(async () => { if (++ticks === 2) replace('<label>Name<input></label><button>Next</button>'); });
+      modal('<span>Loading</span>');
+      const state = await api.waitForForm('123', Date.now() + 2000);
+      assert(state.ok && state.fields.length === 1 && state.actions.includes('next'), 'empty mounting modal returned as ready');
+    });
+    await test('SDUI application status confirms Applied on company site outside description', async () => {
+      fixture.innerHTML='<div class="jobs-details"><a href="/jobs/view/123/">Frontend</a><div><div><h2>Application status</h2></div><div><p>Applied on company site</p><p>1 week ago</p></div></div><div id="job-details">Full job description</div></div>';
+      assert(LjtcTraversal.panelSnapshot(document).applied === true,'native application status not recognized');
+      fixture.querySelector('h2').textContent='About the job';
+      assert(LjtcTraversal.panelSnapshot(document).applied !== true,'unrelated prose must not set Applied');
+    });
+    await test('all field types, labels, required, values, radio groups, unsupported widget', async () => {
+      reset(); modal(`<label for="name">Full name</label><input id="name" required value="Initial"><label>Email<input type="email" value="a@b.test"></label>
+        <fieldset><legend>Sponsorship</legend><input type="radio" name="sponsor" id="yes" value="yes"><label for="yes">Yes</label><input type="radio" name="sponsor" id="no" value="no" checked><label for="no">No</label></fieldset>
+        <label>Country<select><option value="es">Spain</option><option value="fr">France</option></select></label><label>Notes<textarea></textarea></label>
+        <label>Follow<input type="checkbox" checked></label><label>CV<input type="file" accept=".pdf"></label><div role="combobox" aria-label="Custom widget" tabindex="0">Choose</div>
+        <button>Next</button>`);
+      const state = api.read('123'); assert(state.ok && state.fields.length === 8, 'field count');
+      assert(state.fields[0].required && state.fields[0].value === 'Initial', 'required/prefilled');
+      assert(state.fields.find(f => f.type === 'radio').options.length === 2, 'radio options');
+      assert(state.fields.find(f => f.type === 'custom').supported === false, 'custom fails closed');
+      const result = await api.fill({jobId:'123',stateId:state.stateId,answers:[
+        {fieldId:field(state,'Full name'),value:'New Name'},{fieldId:field(state,'Sponsorship'),value:'Yes'},
+        {fieldId:field(state,'Country'),value:'France'},{fieldId:field(state,'Notes'),value:'Relevant experience'}, {fieldId:field(state,'Follow'),value:false}]});
+      assert(result.ok && result.changed.length === 5, 'batch fill');
+      assert(document.getElementById('yes').checked && !document.querySelector('[type=checkbox]').checked, 'radio/checkbox native events');
+      assert(result.form.stateId !== state.stateId, 'new state');
+      assert((await api.fill({jobId:'123',stateId:state.stateId,answers:[{fieldId:field(state,'Full name'),value:'stale'}]})).code === 'FORM_CHANGED', 'stale refusal');
+    });
+    await test('preflight rejects unsupported option before touching any field', async () => {
+      reset(); modal('<label>Name<input value="Original"></label><label>Country<select><option>Spain</option></select></label>');
+      const state = api.read('123');
+      const result = await api.fill({jobId:'123',stateId:state.stateId,answers:[{fieldId:field(state,'Name'),value:'Modified'},{fieldId:field(state,'Country'),value:'Invented'}]});
+      assert(!result.ok && result.attempted === false, 'preflight'); assert(document.querySelector('input').value === 'Original', 'atomic preflight');
+    });
+    await test('required fields block Next; next/review/submit remain separate', async () => {
+      reset(); modal('<label>Name<input required></label><button>Next</button>');
+      let state = api.read('123');
+      document.querySelector('button').onclick = () => { clicks++; replace('<p>Review your application — CV.pdf</p><button>Submit application</button>'); };
+      assert((await api.advance({jobId:'123',stateId:state.stateId,action:'next'},Date.now()+2000)).code === 'FORM_VALIDATION_FAILED' && clicks === 0, 'required block');
+      const filled = await api.fill({jobId:'123',stateId:state.stateId,answers:[{fieldId:field(state,'Name'),value:'Candidate'}]});
+      const advanced = await api.advance({jobId:'123',stateId:filled.form.stateId,action:'next'},Date.now()+2000);
+      assert(advanced.ok && !advanced.applicationSubmitted && advanced.form.status === 'review' && clicks === 1, 'next to review');
+      state = advanced.form;
+      document.querySelector('button').onclick = () => { clicks++; fixture.innerHTML = '<div role="dialog"><h2>Your application was sent to Example</h2><p>Good luck</p></div>'; };
+      assert((await api.advance({jobId:'123',stateId:state.stateId,action:'submit'},Date.now()+2000)).code === 'REVIEW_AND_CONFIRM_REQUIRED', 'explicit confirm');
+      assert(clicks === 1, 'not submitted');
+      const result = await api.advance({jobId:'123',stateId:state.stateId,action:'submit',confirmSubmit:true},Date.now()+2000);
+      assert(result.applicationSubmitted && result.evidence.includes('sent to Example') && clicks === 2, 'native confirmation');
+    });
+    await test('a disappeared form or added-to-tracker notice is not submission evidence', async () => {
+      reset(); modal('<p>Review</p><button>Submit application</button>'); const state = api.read('123');
+      document.querySelector('button').onclick = () => { fixture.innerHTML = '<div role="dialog"><h2>Added to your applied jobs</h2></div>'; };
+      const result = await api.advance({jobId:'123',stateId:state.stateId,action:'submit',confirmSubmit:true},Date.now()+310);
+      assert(result.code === 'RESULT_UNKNOWN' && !result.applicationSubmitted, 'unknown submission');
+    });
+    await test('job change, foreign dialog and reopened dialog refused', async () => {
+      reset(); modal('<input aria-label="Name">'); let state = api.read('123'); jobId='456';
+      assert((await api.fill({jobId:'123',stateId:state.stateId,answers:[{fieldId:state.fields[0].fieldId,value:'wrong'}]})).code === 'JOB_CHANGED', 'job mismatch');
+      jobId='123'; modal('<a href="https://www.linkedin.com/jobs/view/456/">Other job</a>');
+      assert(api.read('123').code === 'APPLICATION_JOB_MISMATCH', 'foreign dialog');
+      modal('<input>'); assert(api.read('123').code === 'APPLICATION_REPLACED', 'replacement');
+    });
+    await test('native upload selects PDF and emits change without returning bytes', async () => {
+      reset(); modal('<label>CV<input type="file" accept=".pdf"></label>'); let changes=0;
+      document.querySelector('input').addEventListener('change',()=>changes++);
+      const state=api.read('123'); const result=await api.upload({jobId:'123',stateId:state.stateId,fieldId:state.fields[0].fieldId,file:{name:'CV.pdf',mime:'application/pdf',base64:btoa('%PDF-1.4 local fixture')}});
+      assert(result.ok && result.selected.name === 'CV.pdf' && changes === 1, 'upload');
+      assert(!JSON.stringify(result).includes('base64'), 'no bytes in response');
+    });
+    await test('autocomplete requires exact linked option and chooses it', async () => {
+      reset(); modal('<label>City<input role="combobox" aria-controls="cities"></label><div id="cities" role="listbox"><div role="option">Example City</div></div>');
+      let selected=false; document.querySelector('[role=option]').onclick=()=>{selected=true;}; const state=api.read('123');
+      const result=await api.fill({jobId:'123',stateId:state.stateId,answers:[{fieldId:field(state,'City'),value:'Example City'}]});
+      assert(result.ok && selected, 'exact option chosen');
+    });
+    await test('routing reads external/Easy Apply/unknown without clicks', async () => {
+      reset(); const button=document.getElementById('apply'); button.onclick=()=>clicks++;
+      assert(api.applyUrl('123',button).apply.type==='external', 'external');
+      button.textContent='Easy Apply'; assert(api.applyUrl('123',button).apply.type==='easy_apply', 'easy');
+      assert(api.applyUrl('123',null).apply.type==='unknown' && clicks===0, 'unknown no click');
+      const native=document.createElement('button'); native.textContent='Apply'; document.getElementById('job').append(native);
+      assert(api.applyUrl('123',native).apply.type==='external', 'native external button without URL'); native.remove();
+      const status=document.createElement('div'); status.className='jobs-details-top-card__apply-error'; document.getElementById('job').append(status);
+      status.textContent='No longer accepting applications'; assert(api.applyUrl('123',null).apply.type==='closed', 'closed');
+      status.textContent='Applied'; assert(api.applyUrl('123',null).apply.type==='applied', 'applied'); status.remove();
+    });
+    document.getElementById('results').textContent=JSON.stringify({ok:true,tests:log});
+  } catch(error) { document.getElementById('results').textContent=JSON.stringify({ok:false,tests:log,error:error.stack}); }
+})();
+</script>

@@ -1,0 +1,27 @@
+# Keep local application material out of Git by default.
+/*
+!/.gitignore
+!/README.md
+!/extensions/
+/extensions/*
+!/extensions/linkedin-mcp/
+/extensions/linkedin-mcp/MIGRATION.md
+!/profile/
+/profile/*
+!/profile/candidate-profile.example.md
+
+# Generated state, credentials, attachments and local overrides.
+.local/
+node_modules/
+dist/
+.env
+.env.*
+*.local
+*.pem
+*.key
+*.pfx
+*.p12
+*.zip
+*.pdf
+*.doc
+*.docx

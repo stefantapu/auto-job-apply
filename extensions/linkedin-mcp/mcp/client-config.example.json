@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "linkedin-job-text-copier": {
+      "command": "node",
+      "args": ["C:/path/to/auto-job-apply/extensions/linkedin-mcp/mcp/server.cjs"]
+    }
+  }
+}

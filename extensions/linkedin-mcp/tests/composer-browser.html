@@ -1,0 +1,85 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>ChatGPT composer regression checks</title>
+<style>
+  body { font: 16px system-ui; padding: 24px; }
+  textarea, [contenteditable] { display: block; min-height: 40px; border: 1px solid #888; }
+  [hidden] { display: none !important; }
+</style>
+<h1>ChatGPT composer regression checks</h1>
+<p id="status">Running</p>
+<ol id="results"></ol>
+<div id="fixture"></div>
+<script>
+  let receiver;
+  Object.defineProperty(window, 'chrome', {
+    configurable: true,
+    value: { runtime: { onMessage: { addListener(listener) { receiver = listener; } } } }
+  });
+  const fixture = document.querySelector('#fixture');
+  const results = document.querySelector('#results');
+  const send = () => new Promise((resolve) => receiver({ type: 'LJTC_FILL_CHATGPT', text: 'Example job' }, {}, resolve));
+  const value = (element) => element instanceof HTMLTextAreaElement ? element.value : element.textContent.trim();
+  const markup = (editor) => `<main><form>${editor}<button data-testid="send-button">Send</button></form></main>`;
+  let passed = 0;
+  let failed = 0;
+  async function check(name, html, expected = 'SENT', beforeSend = () => {}) {
+    fixture.innerHTML = html;
+    const clicks = [];
+    fixture.onsubmit = (event) => event.preventDefault();
+    fixture.onclick = (event) => {
+      if (!event.target.matches('button')) return;
+      clicks.push(event.target.textContent);
+      const editor = event.target.form?.querySelector('[data-check]');
+      if (event.target.textContent !== 'Send' || !editor || expected === 'SUBMIT_UNCONFIRMED') return;
+      const message = document.createElement('div');
+      message.dataset.messageAuthorRole = 'user';
+      message.textContent = value(editor);
+      fixture.querySelector('main').append(message);
+    };
+    beforeSend();
+    const response = await send();
+    const editor = fixture.querySelector('[data-check]');
+    const sentMessage = fixture.querySelector('[data-message-author-role="user"]');
+    const clickedSend = clicks.join(',') === 'Send';
+    let correct = response.code === expected && clicks.length === 0 && (expected === 'SEND_BUTTON_NOT_READY'
+      ? value(editor) === 'Example job'
+      : (!editor || value(editor) !== 'Example job'));
+    if (expected === 'SENT') {
+      correct = response.ok && sentMessage?.textContent === 'Example job' && clickedSend;
+    }
+    if (expected === 'SUBMIT_UNCONFIRMED') {
+      correct = response.code === expected && value(editor) === 'Example job' && clickedSend;
+    }
+    const row = document.createElement('li');
+    row.textContent = `${correct ? 'PASS' : 'FAIL'}: ${name} (${response.code || 'sent'})`;
+    results.append(row);
+    correct ? passed++ : failed++;
+  }
+  async function run() {
+    await check('existing textarea ID', markup('<textarea id="prompt-textarea" data-check></textarea>'));
+    await check('project composer with textbox role', markup('<div contenteditable="true" role="textbox" data-check></div>'));
+    await check('ProseMirror without the old ID', markup('<div class="ProseMirror" contenteditable="true" data-check><p><br></p></div>'));
+    await check('textarea without the old ID', markup('<textarea data-check></textarea>'));
+    await check('an ignored send click does not report success', markup('<textarea data-check></textarea>'), 'SUBMIT_UNCONFIRMED');
+    await check('hidden old field does not hide the visible composer', markup('<textarea id="prompt-textarea" hidden></textarea><div contenteditable="true" role="textbox" data-check></div>'));
+    await check('send button belongs to the chosen composer form', '<main><form><textarea hidden></textarea><button data-testid="send-button">Wrong button</button></form><form><div contenteditable="true" role="textbox" data-check></div><button data-testid="send-button">Send</button></form></main>');
+    await check('current ChatGPT send marker with a localized label', '<main><form><textarea id="mobile-composer-prompt" data-check></textarea><button type="submit" data-composer-submit aria-label="Отправить сообщение" data-send-label="Отправить сообщение" data-stop-label="Остановить генерацию">Send</button></form></main>');
+    await check('captured Brave composer with an unmarked Send submit button', '<main><form><div data-composer-body data-composer-layout="multiline"><div data-composer-input><div contenteditable="true" aria-multiline="true" role="textbox" class="ProseMirror" data-composer-markdown aria-label="Ask ChatGPT" data-check><p><br></p></div></div><div data-composer-footer-responsive><button type="button" aria-label="Expand" data-composer-expand-toggle>Expand</button><button type="button" aria-label="Add files and more">Add files</button><button type="button" aria-label="Select ChatGPT model">Model</button><button type="button" aria-label="Dictate">Dictate</button><button type="submit" aria-label="Send">Send</button></div></div></form></main>');
+    await check('composer submit ID without an English label', '<main><form><textarea data-check></textarea><button id="composer-submit-button" aria-label="Отправить запрос">Send</button></form></main>');
+    await check('waits for the current send marker to become enabled after input', '<main><form><textarea data-check></textarea><button type="submit" data-composer-submit aria-label="Отправить сообщение" aria-disabled="true">Send</button></form></main>', 'SENT', () => {
+      fixture.querySelector('textarea').addEventListener('input', () => setTimeout(() => fixture.querySelector('button').setAttribute('aria-disabled', 'false'), 100));
+    });
+    await check('does not click stop generating when the submit control changes mode', '<main><form><textarea data-check></textarea><button type="submit" data-composer-submit aria-label="Остановить генерацию" data-send-label="Отправить сообщение" data-stop-label="Остановить генерацию">Stop</button></form></main>', 'SEND_BUTTON_NOT_READY');
+    await check('existing project draft is preserved', markup('<div contenteditable="true" role="textbox" data-check>My draft</div>'), 'DRAFT_EXISTS');
+    await check('ambiguous message fields are untouched', markup('<textarea data-check></textarea><textarea></textarea>'), 'COMPOSER_NOT_FOUND');
+    await check('delayed project message field', markup(''), 'SENT', () => setTimeout(() => {
+      fixture.querySelector('form').insertAdjacentHTML('afterbegin', '<div contenteditable="true" role="textbox" data-check></div>');
+    }, 100));
+    document.querySelector('#status').textContent = `${passed} passed; ${failed} failed`;
+  }
+  const script = document.createElement('script');
+  script.src = '/chatgpt.js' + (new URLSearchParams(location.search).has('baseline') ? '?baseline' : '');
+  script.onload = run;
+  document.body.append(script);
+</script>

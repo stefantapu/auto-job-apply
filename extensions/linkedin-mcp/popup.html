@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Auto Job Apply — LinkedIn MCP</title>
+    <link rel="stylesheet" href="popup.css">
+  </head>
+  <body>
+    <main class="popup">
+      <header class="popup-header">
+        <img src="icons/icon48.png" width="40" height="40" alt="">
+        <div><p class="eyebrow">LOCAL APPLICATION TOOLS</p><h1>Auto Job Apply — LinkedIn MCP</h1></div>
+      </header>
+      <p class="intro">Review, apply, copy and save from the job page.</p>
+      <section class="assessment-settings" aria-label="Оценка вакансий">
+        <button id="stopAssessment" class="primary-button" type="button" disabled>Остановить</button>
+        <p id="assessmentStatus" class="status" role="status">Проверяем подключение…</p>
+        <label for="minimumScore">Показывать от, %</label>
+        <input id="minimumScore" type="number" min="0" max="100" step="1" value="70">
+        <label><input id="showUnknown" type="checkbox" checked> Показывать неоценённые и ошибки</label>
+        <button id="resetScores" class="primary-button" type="button" disabled>Сбросить все оценки</button>
+        <p class="setting-description">Удаляет все сохранённые оценки и кеш. Следующая оценка выполняется заново.</p>
+        <p class="setting-description">Оценка соответствия резюме, не вероятность найма. Подробности — при наведении на оценку. Фильтр не удаляет вакансии из LinkedIn.</p>
+      </section>
+      <label class="setting-row">
+        <span>
+          <span class="setting-title">Hide Applied jobs</span>
+          <span id="hideAppliedHelp" class="setting-description">Hide jobs marked Applied from results. Turn off to show them again.</span>
+        </span>
+        <input id="hideAppliedJobs" class="switch-input" type="checkbox" checked aria-describedby="hideAppliedHelp">
+        <span class="switch" aria-hidden="true"></span>
+      </label>
+      <label class="setting-row">
+        <span>
+          <span class="setting-title">Auto-close confirmations</span>
+          <span id="autoCloseHelp" class="setting-description">Close post-apply messages. Application forms stay open.</span>
+        </span>
+        <input id="autoDismissAppliedModal" class="switch-input" type="checkbox" aria-describedby="autoCloseHelp">
+        <span class="switch" aria-hidden="true"></span>
+      </label>
+      <button id="refreshButton" class="primary-button" type="button" title="Restore buttons on your active LinkedIn Jobs tab. Reloads that tab if needed."><span aria-hidden="true">↻</span> Refresh buttons</button>
+      <p id="status" class="status" role="status">Missing buttons? Open a LinkedIn job, then refresh.</p>
+      <details class="quick-guide">
+        <summary>Button guide</summary>
+        <dl>
+          <div><dt>Оценить страницу</dt><dd>Запустить оценку всех вакансий на текущей странице результатов LinkedIn.</dd></div>
+          <div><dt>Apply / Easy Apply</dt><dd>Open LinkedIn's application action. You complete and submit the application.</dd></div>
+          <div><dt>Previous / Next</dt><dd>Move between remaining jobs on the current results page. Applied cards are hidden when Hide Applied jobs is on.</dd></div>
+          <div><dt>Copy description</dt><dd>Full job text, ready to paste.</dd></div>
+          <div><dt>Copy &amp; mark applied</dt><dd>Copy details and link; confirm an available LinkedIn Yes prompt. Does not submit an application.</dd></div>
+          <div><dt>Send to ChatGPT</dt><dd>Send immediately to your last used open chat. Existing drafts are preserved.</dd></div>
+          <div><dt>Save to Sheets</dt><dd>Replace the selected cell in your last used open spreadsheet, then move down one row.</dd></div>
+          <div><dt>Hide / Restore job</dt><dd>Hide or restore the current job in LinkedIn.</dd></div>
+        </dl>
+      </details>
+      <label class="setting-title" for="mcpToken">Local MCP pairing key</label>
+      <input id="mcpToken" type="password" autocomplete="off" spellcheck="false" placeholder="Paste key to enable MCP">
+      <button id="saveMcp" class="primary-button" type="button">Connect MCP</button>
+      <button id="disconnectMcp" class="primary-button" type="button">Disconnect MCP</button>
+      <p id="mcpStatus" class="status" role="status">MCP disabled</p>
+      <footer>Use the action buttons on the job page.</footer>
+    </main>
+    <script src="popup.js"></script>
+    <script src="assessment-progress.js"></script>
+    <script src="assessment-popup.js"></script>
+  </body>
+</html>
