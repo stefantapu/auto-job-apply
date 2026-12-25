@@ -3,6 +3,7 @@ const MCP_BRIDGE_URL = 'http://127.0.0.1:17373';
 let mcpLoopRunning = false;
 
 async function executeMcpCommand(command) {
+  if (typeof manualAssessment !== 'undefined' && manualAssessment.busy()) return { ok: false, code: 'ASSESSMENT_BUSY' };
   if (Date.now() >= command.expiresAt) return { ok: false, code: 'EXPIRED_REQUEST' };
   const { name, args } = command;
   if (name === 'assessment_control') return handleAssessmentControl(args);

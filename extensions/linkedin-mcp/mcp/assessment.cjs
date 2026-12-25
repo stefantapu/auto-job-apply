@@ -1,17 +1,18 @@
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const crypto = require('node:crypto');
-const { scoreJobs, validateScore, validateBatch, batchJobs, MODEL, REASONING } = require('./scorer.cjs');
-const { scoringProfile } = require('./scoring-profile.cjs');
+const { scoreJobs, validateScore, validateBatch, batchJobs, REASONING } = require('./scorer.cjs');
+const { scoringSettings, listModels } = require('./scoring-settings.cjs');
 const digest = value => crypto.createHash('sha256').update(value).digest('hex');
 const RULE_VERSION = 'fit-v14-junior-roles-in-scope';
 
 function createAssessment({ call, score = scoreJobs, log = message => console.error(message), profilePath = path.resolve(__dirname, '../../../profile/candidate-profile.md'),
   cachePath = path.join(__dirname, '.local', 'assessments.json') }) {
   let current = null;
-  let resetting = false;
+  const settings = scoringSettings(profilePath);
+  let resetting = false, saving = false;
   const state = () => current ? { ...current.state } : { status: 'idle' };
-  const active = () => resetting || current?.inProgress === true;
+  const active = () => saving || resetting || current?.inProgress === true;
   const publish = async (run, extra = {}) => {
     const response = await call('assessment_control', { tabId: run.state.tabId, ...run.state, ...extra });
     if (!response?.ok) throw new Error(response?.code || 'ASSESSMENT_TAB_UNAVAILABLE');
@@ -19,14 +20,12 @@ function createAssessment({ call, score = scoreJobs, log = message => console.er
   const clean = value => String(value || '').replace(/[\x00-\x1f\x7f]/g, ' ').slice(0, 140);
   async function execute(run) {
     try {
-      const source = await fs.readFile(profilePath, 'utf8');
-      let calibration = '';
-      try { calibration = await fs.readFile(path.join(path.dirname(profilePath), 'scoring-calibration.md'), 'utf8'); }
-      catch (error) { if (error.code !== 'ENOENT') throw error; }
-      const profile = [scoringProfile(source), calibration].filter(Boolean).join('\n\n');
-      const profileHash = digest([RULE_VERSION, MODEL, REASONING, source, calibration].join('\n'));
+      run.inputs = settings.read();
+      const { profile, criteria, model } = await run.inputs;
+      const profileHash = digest(JSON.stringify([RULE_VERSION, model, REASONING, profile, criteria]));
       run.state.profileHash = profileHash;
-      log(`[assessment] ${MODEL} / ${REASONING}; profile ${profile.length} chars (source ${source.length})`);
+      run.state.model = model;
+      log(`[assessment] ${model} / ${REASONING}; profile ${profile.length} chars`);
       let cache = {};
       try { const value = JSON.parse(await fs.readFile(cachePath, 'utf8')); if (value && !Array.isArray(value) && typeof value === 'object') cache = value; } catch {}
       await publish(run);
@@ -75,13 +74,13 @@ function createAssessment({ call, score = scoreJobs, log = message => console.er
         const batch = batches[index];
         run.state.stage = 'evaluating'; run.state.batch = index + 1; run.state.batchSize = batch.length;
         run.state.currentJob = null; run.state.jobId = null; run.state.stageStartedAt = Date.now();
-        log(`[model ${index + 1}/${batches.length}] ${MODEL} / ${REASONING}; ${batch.length} jobs in one request`);
+        log(`[model ${index + 1}/${batches.length}] ${model} / ${REASONING}; ${batch.length} jobs in one request`);
         await publish(run); // Confirm the original page is still present before spending model usage.
         run.state.modelRequests++;
         const previouslyComplete = run.state.usageComplete; run.state.usageComplete = false;
-        const heartbeat = setInterval(() => log(`[model ${index + 1}/${batches.length}] waiting ${Math.floor((Date.now() - run.state.stageStartedAt) / 1000)}s; ${MODEL} / ${REASONING}`), 15000);
+        const heartbeat = setInterval(() => log(`[model ${index + 1}/${batches.length}] waiting ${Math.floor((Date.now() - run.state.stageStartedAt) / 1000)}s; ${model} / ${REASONING}`), 15000);
         let reply;
-        try { reply = await score(profile, batch, run.abort.signal); }
+        try { reply = await score(profile, batch, run.abort.signal, { model, criteria }); }
         finally { clearInterval(heartbeat); }
         if (run.abort.signal.aborted) break;
         const results = validateBatch(reply, batch);
@@ -120,6 +119,7 @@ function createAssessment({ call, score = scoreJobs, log = message => console.er
       run.state.status = run.abort.signal.aborted ? 'stopped' : 'failed';
       run.state.error = error.message;
     } finally {
+      delete run.inputs;
       run.state.jobId = null; run.state.currentJob = null;
       run.state.updatedAt = Date.now();
       log(`[${run.state.status}] collected=${run.state.collected}/${run.state.total}, assessed=${run.state.processed}, cached=${run.state.cached}, errors=${run.state.errors}${run.state.error ? '; ' + clean(run.state.error) : ''}`);
@@ -132,6 +132,16 @@ function createAssessment({ call, score = scoreJobs, log = message => console.er
     }
   }
   return { state, active,
+    async preview(models = listModels) {
+      const inputs = current?.inputs;
+      return { ...await (inputs ?? settings.read()), models: await models(), running: Boolean(inputs) };
+    },
+    async saveSettings(data) {
+      if (active()) return { code: 'ASSESSMENT_BUSY' };
+      saving = true;
+      try { return await settings.save(data); }
+      finally { saving = false; }
+    },
     async reset(tabId) {
       if (!Number.isSafeInteger(tabId) || tabId < 0) return { ok: false, code: 'INVALID_TAB' };
       if (active()) return { ok: false, code: 'ASSESSMENT_BUSY' };
@@ -149,13 +159,13 @@ function createAssessment({ call, score = scoreJobs, log = message => console.er
       if (active()) return { ok: false, code: 'ASSESSMENT_BUSY' };
       current = { inProgress: true, abort: new AbortController(), state: { runId: crypto.randomUUID(), tabId,
         status: 'running', stage: 'collecting', collected: 0, processed: 0, total: 0, errors: 0, cached: 0,
-        model: MODEL, reasoning: REASONING, modelRequests: 0, usage: null, usageComplete: true, stageStartedAt: Date.now(), updatedAt: Date.now() } };
+        model: null, reasoning: REASONING, modelRequests: 0, usage: null, usageComplete: true, stageStartedAt: Date.now(), updatedAt: Date.now() } };
       const run = current;
       run.done = execute(run);
       return { ok: true, state: state() };
     },
     stop(tabId) {
-      if (!active() || !['running', 'stopping'].includes(current.state.status) || current.state.tabId !== tabId) return { ok: false, code: 'NO_ACTIVE_ASSESSMENT' };
+      if (!current?.inProgress || !['running', 'stopping'].includes(current.state.status) || current.state.tabId !== tabId) return { ok: false, code: 'NO_ACTIVE_ASSESSMENT' };
       current.state.status = 'stopping'; current.abort.abort();
       return { ok: true, state: state() };
     },

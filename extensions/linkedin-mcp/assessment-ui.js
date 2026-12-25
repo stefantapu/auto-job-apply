@@ -15,8 +15,14 @@
   function startErrorMessage(code) {
     return {
       ASSESSMENT_BUSY: 'Уже идёт оценка. Дождитесь её завершения.',
-      BRIDGE_UNAVAILABLE: 'Мост недоступен. Запустите Start Panel.cmd.',
-      MCP_NOT_PAIRED: 'Подключите MCP в настройках расширения.',
+      HOST_UNAVAILABLE: 'Проверьте подключение помощника в расширении.',
+      HOST_BUSY: 'Помощник занят. Повторите через несколько секунд.',
+      LOGIN_REQUIRED: 'Войдите через ChatGPT в расширении.',
+      PLAN_REQUIRED: 'Разрешите использование тарифа ChatGPT в расширении.',
+      PLAN_LIMIT: 'Лимит ChatGPT исчерпан. Проверьте лимиты в расширении.',
+      PROFILE_UNAVAILABLE: 'Проверьте профиль и критерии в расширении.',
+      MODEL_UNAVAILABLE: 'Выберите доступную модель в «Профиль и критерии оценки».',
+      NETWORK_ERROR: 'Нет связи с OpenAI. Проверьте подключение.',
       NOT_LINKEDIN_JOBS: 'Откройте результаты поиска вакансий LinkedIn.'
     }[code] || 'Не удалось запустить оценку. Обновите страницу LinkedIn.';
   }
@@ -69,7 +75,8 @@
       button.hidden = !available;
       button.disabled = starting || locked;
       const status = document.querySelector('.ljtc-panel-assessment-status');
-      const label = !available || locked || starting ? '' : filterError || startError;
+      const label = !available || locked || starting ? '' : filterError || startError
+        || (state.status === 'failed' ? startErrorMessage(state.error) : '');
       if (status && status.textContent !== label) status.textContent = label;
     }
     const filter = document.querySelector('[data-ljtc-action="ljtc-toggle-score-filter"]');

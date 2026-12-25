@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Профиль и критерии оценки</title>
+  <link rel="stylesheet" href="assessment-preview.css">
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Оценка вакансий</h1>
+      <div class="actions">
+        <button id="refresh" type="button">Обновить</button>
+        <button id="save" disabled>Сохранить</button>
+      </div>
+      <p role="status"></p>
+    </header>
+    <fieldset hidden>
+      <div class="model-row">
+        <label for="models">Модель ChatGPT</label>
+        <select id="models"></select>
+        <input id="model" aria-label="Идентификатор модели" placeholder="ID модели" autocomplete="off" spellcheck="false" maxlength="100" hidden>
+        <button id="defaultModel">По умолчанию</button>
+      </div>
+      <p>Оценка использует тариф ChatGPT · <a href="https://chatgpt.com/settings/usage" target="_blank" rel="noopener noreferrer">Управление лимитами ↗</a></p>
+      <div id="views" hidden>
+        <button aria-pressed="true" aria-controls="profile">Мой профиль</button>
+        <button aria-pressed="false" aria-controls="criteria">Промпт с критериями</button>
+      </div>
+      <textarea id="profile" aria-label="Мой профиль" maxlength="250000"></textarea>
+      <textarea id="criteria" aria-label="Промпт с критериями" lang="en" spellcheck="false" maxlength="250000" hidden></textarea>
+      <button id="restore">Вернуть исходный текст</button>
+      <p id="hint"></p>
+    </fieldset>
+  </main>
+  <script src="assessment-preview.js"></script>
+</body>
+</html>

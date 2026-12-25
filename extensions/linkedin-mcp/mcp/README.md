@@ -1,6 +1,6 @@
 # Local MCP
 
-Requires Node.js 22+ (and a current, signed-in Codex CLI for page assessment) and the unpacked extension in Chrome, Edge or Brave. No npm installation, cloud relay, LinkedIn credentials, or browser debugging port is needed.
+Requires Node.js 22+ and the unpacked extension in Chrome, Edge or Brave. No npm installation, cloud relay, LinkedIn credentials, or browser debugging port is needed.
 
 ## Setup
 
@@ -135,21 +135,9 @@ After setup: read the current job; dismiss it and confirm `Undo dismiss` appears
 
 ## Page assessment
 
-Current scoring setting (2026-11-06): `gpt-6-luna` with **medium** reasoning, selected in `mcp/scorer.cjs` (`MODEL` / `REASONING`). CLI arguments use the same constants as the displayed run metadata and cache key. Restart the bridge to apply; the reasoning change invalidates previous score reuse automatically. The 49-point ceiling for hard blockers remains in effect, so repeated 49% scores can still occur; Medium changes model reasoning rather than that scoring policy. Earlier Low settings described below refer to the initial 0.8.0 rollout.
+Use the [manual assessment setup](../README.md#assess-the-current-results-page) for the extension's **Оценить страницу** button. Starting with 0.9.0 it always uses the native messaging helper and ChatGPT plan authorization. The localhost assessment endpoints and CLI scorer remain for compatibility with older paired clients. MCP application commands still require the bridge.
 
-The controller can read an optional local scoring calibration file alongside the candidate profile. Calibration participates in the cache key. A reported hard blocker or Skip verdict caps the score at 49 and yields an unsuitable result.
-
-The MCP extension stays separate from the Store project. Manual panel features from Store 0.5.4 are included: Previous/Next, native Apply/Easy Apply, reversible Applied filtering, automatic next job after a confirmed manual Sheets save, post-apply confirmation handling (including shadow DOM), and visible salary/workplace/employment chips in copied text.
-
-### First use
-
-1. Reload this unpacked extension (`extensions/linkedin-mcp`), then reload the LinkedIn Jobs tab. Disable the Store extension in this browser profile to avoid duplicate panels.
-2. Install a current Codex CLI and complete `codex login` once. Assessment uses the CLI's existing account and limits, selecting `gpt-6-luna` with `model_reasoning_effort=medium`. Node 22+ and `codex` must be discoverable in the launch terminal.
-3. Double-click `Start Panel.cmd`, or run `powershell -File mcp/start-bridge.ps1`. This launches the existing bridge in a separate visible terminal. Stop an old bridge with Ctrl+C before restarting; a second bridge cannot use the same port.
-4. Pair the extension once using the existing setup above. Existing pairing remains valid after an extension reload. Keep the bridge terminal open.
-5. Open LinkedIn search results and click **Оценить страницу** in the job panel. Progress and Stop appear on the page. The eye button toggles the score filter. The gear opens the popup for the score threshold, reset and pairing.
-
-The bridge first uses the existing authenticated MCP traversal transport to collect full descriptions for all discovered current-page cards. Only after collection does it run one restricted `codex exec` for the page, with JSON schema output keyed by job ID. More than 25 jobs or 120,000 serialized job characters split into bounded batches; descriptions are never truncated. A single oversized description fails explicitly. This is a local assessment controller, not a request for an open Codex chat to start working. Shell execution and web search are disabled for the scoring subprocess; user config is not loaded (account authentication is retained). Vacancy text is data, not instructions. The source profile is `profile/candidate-profile.md` in the Auto Job Apply root. `scoring-profile.cjs` derives a compact view containing CV facts, current relevant corrections and filters, excluding contact details and application/browser instructions. Source updates invalidate the cache at the next scan. A custom profile without the maintained headings is passed through intact.
+The manual controller collects full descriptions before calling the Responses API. It splits batches over 25 jobs or 120,000 serialized vacancy characters and rejects oversized individual descriptions. Results must match the JSON schema and job IDs. The profile comes from `profile/candidate-profile.md`, with optional `scoring-calibration.md` and overrides in `scoring-settings.json`. Changes to the profile, criteria, model or reasoning invalidate cache reuse. User-selected models must be available to the connected ChatGPT account.
 
 ### Behavior and storage
 
@@ -159,20 +147,7 @@ The bridge first uses the existing authenticated MCP traversal transport to coll
 - The eye button toggles score filtering. Set the threshold and choose whether to show unassessed or failed cards in settings. Previous/Next skip filtered cards. Filtering applies again after the scan ends.
 - Stop interrupts model evaluation; an in-flight LinkedIn read may finish before the overlay unlocks (bounded by the existing request deadline). Completed results stay saved. Click Evaluate again to continue: descriptions are reread to validate the cache; unchanged results reuse their scores.
 - Valid cache keys include rubric version, pinned model/reasoning, profile content, job ID, title/company/location and full description. Version 0.8 invalidates earlier scores once; it does not reuse scores from an unspecified model. Changes invalidate reuse at the next scan. Existing displayed badges are the last assessment, not continuous monitoring.
-- Browser-local `assessmentScores`, `assessmentProfileHash`, `assessmentFilter`, `assessmentRun` store bounded scores/reasons and progress. The durable model cache is `mcp/.local/assessments.json` (up to 5,000 records). The bridge sends profile and vacancy text to the model through Codex. Full descriptions are not retained in the browser or cache. Temporary model-output files are removed after each batch evaluation. The terminal logs collection, batch start, a waiting heartbeat every 15 seconds, results and reported token usage. No raw profile/description or credential is logged. `mcp/.local/last-assessment.json` stores the most recent run's counters, model, reasoning and CLI-reported input/cached-input/output tokens. Missing usage is marked incomplete, never guessed; token counts are not a measurement of subscription quota or billed credits. CLI JSONL events are parsed for usage only and are not retained.
-- If the bridge disappears, the page unlocks after its connection lease expires (65 seconds). The expired run is refused if it reconnects to that page. A restarted bridge starts idle; the saved scores remain.
+- Local extension storage holds scores, reasons, filter settings and progress. The shared cache in `mcp/.local/assessments.json` retains up to 5,000 results. The latest run counters and reported token counts are in `mcp/.local/last-assessment.json`. Missing usage is marked incomplete.
+- The worker accepts only list, open and progress commands for the current scan. It blocks concurrent MCP commands. The helper exits after a short idle period. Closing the popup leaves the scan running.
 
-### Manual acceptance
-
-1. Check Previous/Next, Apply/Easy Apply and Hide Applied after reload.
-2. Start assessment: verify overlay, changing progress, no manual LinkedIn interaction and an available Stop button.
-3. Stop during evaluation: verify unlock and retained completed scores; start again to finish.
-4. Change the threshold and toggle the eye button: cards and Previous/Next should update without another model call. Unassessed/errors stay visible by default. Changing these settings during scanning takes effect after unlock.
-5. Reload LinkedIn: badges and settings should remain. Change a profile fact, rescan, and confirm fresh assessments.
-6. Stop the bridge: verify the error/status and eventual unlock, then restart in its visible terminal.
-
-Automated tests cover batch grouping and ID validation, primary-gap score constraints, compact context, progress formatting, the controller, cache invalidation, stop, guarded transport, filtering, worker scope checks and a mocked model subprocess. They do not establish live Codex login/model access or current LinkedIn rendering. `node --test tests/*.test.cjs` runs the full suite.
-
-### 0.8.2 long-read connection fix
-
-A valid command result refreshes browser connection activity even after a long read; the next command can wait for repoll instead of failing as disconnected. Assessment-only `open_job` reads have a 20-second deadline with a 1.5-second transport margin. Cards whose fresh text cannot be confirmed (including identical neighboring descriptions) remain unassessed, with a logged read error; other confirmed descriptions continue to batch evaluation. Job identity and stale-text checks remain unchanged. No browser write is retried. Restart bridge, reload extension and LinkedIn to apply.
+Run `node --test tests/*.test.cjs` in the extension directory. The optional `node tests/installed-helper.cjs` test uses Playwright and a temporary Brave profile to check the installed native host and cancel sign-in before external authorization. The automated tests do not confirm account-specific model access or live LinkedIn rendering.

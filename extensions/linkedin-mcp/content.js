@@ -630,6 +630,7 @@
     button.addEventListener("click", (event) => {
       event.preventDefault();
       event.stopPropagation();
+      if (action === "ljtc-assess-page" && !event.isTrusted) return;
       handler();
     });
     return button;

@@ -1,5 +1,5 @@
 const SEND_TO_CHATGPT_MESSAGE = "LJTC_SEND_TO_CHATGPT";
-if (typeof importScripts === "function") importScripts("journal.js", "company.js", "results-scope.js", "assessment-worker.js", "mcp-bridge.js");
+if (typeof importScripts === "function") importScripts("journal.js", "company.js", "results-scope.js", "manual-client.js", "assessment-worker.js", "mcp-bridge.js");
 const FILL_CHATGPT_MESSAGE = "LJTC_FILL_CHATGPT";
 const CHATGPT_URLS = [
   "https://chatgpt.com/*",

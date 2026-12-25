@@ -38,10 +38,9 @@ test('hides Applied cards, deduplicates nested IDs, preserves other statuses', (
   const nodes = [card('1', ['Easy Apply']), card('2', ['Applied']), card('2', ['Applied']), card('3', ['Viewed']), card('4', ['Applied Materials engineer'])];
   const { context: c } = load(nodes);
   c.removeAppliedJobCards();
-  assert.equal(nodes[1].classList.hidden, true);
-  assert.equal(nodes[0].removed, false);
-  assert.equal(nodes[3].removed, false);
-  assert.equal(nodes[4].removed, false);
+  assert.deepEqual(Array.from(c.getJobListCards(), card => card.id), ['1', '2', '3', '4']);
+  assert.deepEqual(nodes.map(node => node.classList.hidden), [false, true, false, false, false]);
+  assert.ok(nodes.every(node => !node.removed), 'filtering must keep the original cards mounted');
 });
 
 test('navigation keeps DOM order, skips applied and hidden cards, respects boundaries', () => {

@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "Auto Job Apply \u00e2\u20ac\u201d LinkedIn MCP",
-  "description": "Local MCP tools for LinkedIn job review, native Easy Apply, company research, and application tracking.",
-  "version": "0.8.2",
+  "name": "Auto Job Apply — LinkedIn MCP",
+  "description": "Review LinkedIn jobs with your ChatGPT plan. Optional MCP tools for Easy Apply, company research and tracking.",
+  "version": "0.9.0",
   "icons": {
     "16": "icons/icon16.png",
     "32": "icons/icon32.png",
@@ -21,6 +21,7 @@
     "clipboardWrite",
     "scripting",
     "storage",
+    "nativeMessaging",
     "alarms"
   ],
   "host_permissions": [
