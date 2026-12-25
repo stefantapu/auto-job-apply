@@ -35,4 +35,17 @@ input[type="password"] { width: 100%; padding: 9px; background: #202a36; border:
 
 .assessment-settings { display: grid; gap: 12px; padding: 14px; border: 1px solid #527daf; border-radius: 12px; }
 .assessment-settings .status { margin: 0; }
+[hidden] { display: none !important; }
+#chatAccount, .mcp-options { display: grid; gap: 9px; min-width: 0; padding: 14px; border-radius: 12px; background: #202a36; border: 1px solid #334256; }
+#chatAccount[data-connected="true"] { border-color: #29715f; }
+#chatAccount[data-connected="true"] strong::before { content: "● "; color: #63dbb2; }
+#accountStatus { margin: 0; color: #c6d6e8; font-size: 12px; overflow-wrap: anywhere; }
+#accounts { width: 100%; min-width: 0; padding: 6px; border-radius: 6px; color: inherit; background: #151b23; border: 1px solid #425974; }
+#login { background: white; border: 0; color: #161616; border-radius: 22px; }
+#login:hover:not(:disabled) { background: #e5e5e5; }
+.account-links { display: flex; justify-content: space-between; align-items: center; }
+#chatAccount a, #chatAccount button:not(.primary-button), dialog a { color: #a7ccfa; font: inherit; font-size: 12px; background: none; padding: 0; border: none; cursor: pointer; }
+.mcp-options { margin-top: 12px; }
+dialog { max-width: 290px; background: #202a36; color: inherit; border: 1px solid #527daf; border-radius: 12px; }
+dialog::backdrop { background: #0009; }
 .assessment-settings input[type="number"] { width: 100%; padding: 8px; color: inherit; background: #202a36; border: 1px solid #527daf; border-radius: 6px; }

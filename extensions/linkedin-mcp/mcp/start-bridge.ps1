@@ -26,12 +26,11 @@ if (!$codexPath) {
     $latest = $bundled | Sort-Object LastWriteTime -Descending | Select-Object -First 1
     if ($latest) { $codexPath = $latest.FullName }
 }
-if (!$codexPath) {
-    throw 'Codex executable not found. Install Codex desktop/CLI, or set LJTC_CODEX_EXE to its full executable path.'
-}
+# The optional legacy CLI scorer is independent of MCP application tools.
+$codexPath = [string]$codexPath
 if ($CheckOnly) {
     Write-Output "Node: $nodePath"
-    Write-Output "Codex: $codexPath"
+    if ($codexPath) { Write-Output "Optional Codex: $codexPath" }
     return
 }
 # A separate visible terminal keeps the launch command and logs accessible.

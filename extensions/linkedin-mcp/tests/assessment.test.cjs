@@ -77,10 +77,10 @@ test('assessment panel toggles the saved filter and guards launch outside result
   await ui.start();
   assert.equal(button.disabled, true);
   assert.deepEqual(actions, ['status', 'start']);
-  respond({ ok: false, code: 'MCP_NOT_PAIRED' });
+  respond({ ok: false, code: 'LOGIN_REQUIRED' });
   await start;
   assert.equal(button.disabled, false);
-  assert.match(status.textContent, /Подключите MCP/);
+  assert.match(status.textContent, /Войдите через ChatGPT/);
   const completed = ui.start();
   respond({ ok: true, state: { status: 'completed', collected: 18, processed: 18, scanComplete: false } });
   await completed;
@@ -394,4 +394,24 @@ test('scope ignores card attribution/order while preserving search, filters, pag
     ['/search-results/', '/collections/recommended/']]) {
     assert.notEqual(linkedInResultsScope(base), linkedInResultsScope(base.replace(before, after)));
   }
+});
+
+test('each settings change invalidates scores and restoring defaults follows source edits', async t => {
+  const f = await fixture(t);
+  f.runner.start(7);
+  await f.done();
+  let count = 1;
+  for (const change of [{ model: 'test-model' }, { criteria: 'Edited rules' }, { profile: 'Edited facts' }]) {
+    const settings = await f.runner.preview();
+    const saved = await f.runner.saveSettings({ ...settings, ...change });
+    f.runner.start(7);
+    const state = await f.done();
+    assert.equal(state.model, saved.model);
+    assert.equal(f.scores(), ++count);
+    assert.ok(!JSON.stringify(state).includes('Edited'));
+  }
+  const edited = await f.runner.preview();
+  await f.runner.saveSettings({ ...edited.defaults, revision: edited.revision });
+  await fs.writeFile(f.profilePath, 'New facts');
+  assert.equal((await f.runner.preview()).profile, 'New facts');
 });

@@ -86,6 +86,17 @@ function createBridge({ token, timeoutMs = 60000, pollMs = 20000, assessmentOpti
         item.finish(result.result);
         return json(res, 200, { ok: true });
       }
+      if (req.method === 'GET' && req.url === '/assessment/preview') {
+        try { return json(res, 200, await assessment.preview()); }
+        catch { return json(res, 500, { code: 'PROFILE_UNAVAILABLE' }); }
+      }
+      if (req.method === 'POST' && req.url === '/assessment/settings') {
+        const data = await body(req);
+        try {
+          const result = await assessment.saveSettings(data);
+          return json(res, result.code === 'INVALID_SETTINGS' ? 400 : result.code ? 409 : 200, result);
+        } catch { return json(res, 500, { code: 'SAVE_FAILED' }); }
+      }
       if (req.method === 'GET' && req.url === '/assessment/status') {
         return json(res, 200, { ok: true, state: assessment.state() });
       }

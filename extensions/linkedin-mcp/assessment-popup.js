@@ -4,14 +4,18 @@ const resetScores = document.querySelector('#resetScores');
 const minimumScore = document.querySelector('#minimumScore');
 const showUnknown = document.querySelector('#showUnknown');
 let assessmentTabId;
+document.querySelector('#assessmentPreview').addEventListener('click', () => {
+  chrome.windows.create({ url: chrome.runtime.getURL('assessment-preview.html'), type: 'popup', width: 820, height: 740 });
+});
 async function assessmentRequest(action) {
   if (!Number.isInteger(assessmentTabId)) throw new Error('Откройте список вакансий LinkedIn.');
   const response = await chrome.runtime.sendMessage({ type: 'LJTC_ASSESSMENT_REQUEST', action, tabId: assessmentTabId });
-  if (!response?.ok) throw new Error(response?.code || 'BRIDGE_UNAVAILABLE');
+  if (!response?.ok) throw new Error(response?.code || 'HOST_UNAVAILABLE');
   return response.state;
 }
 function renderAssessment(state) {
   const busy = ['running', 'stopping'].includes(state.status);
+  stopAssessment.hidden = !busy;
   stopAssessment.disabled = !busy || state.status === 'stopping';
   resetScores.disabled = busy;
   document.querySelector('#refreshButton').disabled = busy;
@@ -21,8 +25,8 @@ function renderAssessment(state) {
 async function updateAssessment() {
   try { renderAssessment(await assessmentRequest('status')); }
   catch (error) {
-    assessmentStatus.textContent = error.message === 'BRIDGE_UNAVAILABLE'
-      ? 'Bridge недоступен. Запустите mcp/start-bridge.ps1.' : error.message;
+    assessmentStatus.textContent = error.message === 'NOT_LINKEDIN_JOBS'
+      ? 'Откройте список вакансий LinkedIn для оценки.' : error.message;
     // A disconnect is not proof the in-flight scan has stopped.
   }
 }

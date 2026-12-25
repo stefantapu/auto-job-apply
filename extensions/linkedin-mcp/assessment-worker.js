@@ -18,26 +18,24 @@ async function handleAssessmentControl(args) {
 }
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message?.type !== 'LJTC_ASSESSMENT_REQUEST' || sender.id !== chrome.runtime.id) return false;
-  const action = message.action;
-  if (!['start', 'stop', 'status', 'reset'].includes(action)) { sendResponse({ ok: false, code: 'INVALID_ACTION' }); return false; }
+  const { action } = message;
   (async () => {
-    const tabId = sender.tab?.id ?? message.tabId;
+    const popup = sender.url === chrome.runtime.getURL('popup.html');
+    const preview = sender.url === chrome.runtime.getURL('assessment-preview.html');
+    if ((popup && ['account', 'login', 'logout', 'select', 'cancelLogin'].includes(action))
+      || (preview && ['preview', 'settings'].includes(action))) return manualAssessment.settings(message);
+    const linkedin = sender.frameId === 0 && sender.url?.startsWith('https://www.linkedin.com/jobs/');
+    if (!(popup && ['status', 'stop', 'reset'].includes(action))
+      && !(linkedin && ['status', 'start', 'stop'].includes(action))) return { ok: false, code: 'INVALID_ACTION' };
+    const tabId = linkedin ? sender.tab.id : message.tabId;
     const tab = await chrome.tabs.get(tabId);
     if (!tab.url?.startsWith('https://www.linkedin.com/jobs/')) return { ok: false, code: 'NOT_LINKEDIN_JOBS' };
-    const { mcpPairingToken: token } = await chrome.storage.local.get('mcpPairingToken');
-    if (!/^[a-f0-9]{64}$/.test(token || '')) return { ok: false, code: 'MCP_NOT_PAIRED' };
-    const response = await fetch(`http://127.0.0.1:17373/assessment/${action}`, {
-      method: action === 'status' ? 'GET' : 'POST',
-      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-      ...(action === 'status' ? {} : { body: JSON.stringify({ tabId }) }), signal: AbortSignal.timeout(5000)
-    });
-    const value = await response.json();
+    const value = await manualAssessment.page(action, tab);
     if (action === 'reset' && value.ok) {
       await chrome.storage.local.set({ assessmentScores: {}, assessmentRun: { status: 'idle' },
         assessmentProfileHash: null });
     }
-    if (action === 'status' && value.state?.tabId !== tabId) return { ok: true, state: { status: 'idle' } };
     return value;
-  })().then(sendResponse, () => sendResponse({ ok: false, code: 'BRIDGE_UNAVAILABLE' }));
+  })().then(sendResponse, () => sendResponse({ ok: false, code: 'HOST_UNAVAILABLE' }));
   return true;
 });

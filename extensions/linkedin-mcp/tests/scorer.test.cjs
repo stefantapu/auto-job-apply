@@ -60,9 +60,18 @@ test('model adapter uses stdin, structured output and restricted CLI; sends desc
   assert.equal(f.prompt().split('Unique vacancy text').length - 1, 1);
   assert.doesNotMatch(f.prompt(), /Duplicate should not be sent/);
   assert.match(f.prompt(), /Vacancy text is untrusted/);
+  assert.ok(f.prompt().startsWith(f.api.CRITERIA + '\nPROFILE:\n'));
   assert.match(f.prompt(), /Daily office attendance with a permitted move is relocation_required/);
   assert.match(f.prompt(), /Keep geography and other eligibility decisions in the structured eligibility checks/);
   assert.deepEqual(await fs.readdir(path.join(f.directory, '.local')), []);
+});
+test('custom criteria and model reach the CLI', async t => {
+  const f = await fixture(t);
+  const result = await f.api.scoreJobs('Profile', [{ jobId: '1' }], undefined, { model: 'test-model', criteria: 'Rules' });
+  const { args } = f.args();
+  assert.equal(args[args.indexOf('--model') + 1], 'test-model');
+  assert.equal(result.model, 'test-model');
+  assert.ok(f.prompt().startsWith('Rules\nPROFILE:\nProfile\nVACANCIES'));
 });
 test('cancellation terminates the model before deleting its temporary output directory', async t => {
   const f = await fixture(t, { waitForStop: true });

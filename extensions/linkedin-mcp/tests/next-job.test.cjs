@@ -69,18 +69,26 @@ test('opens next nonhidden card after 600ms, including already viewed jobs', asy
   assert.equal(fixture.listeners.size, 0);
 });
 
-test('last card clicks Next, waits for new results, then opens first card', async () => {
-  const fixture = setup({ current: '3' });
-  const pending = fixture.start();
-  await fixture.tick();
-  assert.deepEqual(fixture.clicks, ['Next']);
-  await fixture.tick();
-  assert.deepEqual(fixture.clicks, ['Next']);
-  fixture.replaceCards(['4', '5']);
-  await fixture.tick();
-  await pending;
-  assert.deepEqual(fixture.clicks, ['Next', '4']);
-  assert.equal(fixture.listeners.size, 0);
+test('last card waits for the next page even when confirmation rerenders the same job', async () => {
+  for (const rerender of ['none', 'before navigation', 'during delay']) {
+    const fixture = setup({ current: '3' });
+    function renderSameJobs() {
+      fixture.context.surface = {};
+      fixture.replaceCards(['1', '2', '3']);
+    }
+    if (rerender === 'before navigation') renderSameJobs();
+    const pending = fixture.start();
+    if (rerender === 'during delay') renderSameJobs();
+    await fixture.tick();
+    assert.deepEqual(fixture.clicks, ['Next'], rerender);
+    await fixture.tick();
+    assert.deepEqual(fixture.clicks, ['Next'], rerender);
+    fixture.replaceCards(['4', '5']);
+    await fixture.tick();
+    await pending;
+    assert.deepEqual(fixture.clicks, ['Next', '4'], rerender);
+    assert.equal(fixture.listeners.size, 0, rerender);
+  }
 });
 
 test('Sheets skips dismissed cards on the same page', async () => {
@@ -159,30 +167,6 @@ test('manual job change during success delay cancels navigation', async () => {
   await fixture.tick();
   await pending;
   assert.deepEqual(fixture.clicks, []);
-});
-
-test('same job rerendered after confirmation still advances to Next', async () => {
-  const fixture = setup({ current: '3' });
-  const pending = fixture.start();
-  fixture.context.surface = {};
-  await fixture.tick();
-  assert.deepEqual(fixture.clicks, ['Next']);
-  fixture.replaceCards(['4', '5']);
-  await fixture.tick();
-  await pending;
-  assert.deepEqual(fixture.clicks, ['Next', '4']);
-});
-
-test('confirmation rerender before navigation begins does not block Next', async () => {
-  const fixture = setup({ current: '3' });
-  fixture.context.surface = {};
-  const pending = fixture.start();
-  await fixture.tick();
-  assert.deepEqual(fixture.clicks, ['Next']);
-  fixture.replaceCards(['4', '5']);
-  await fixture.tick();
-  await pending;
-  assert.deepEqual(fixture.clicks, ['Next', '4']);
 });
 
 test('manual action while loading next page cancels first-card click', async () => {

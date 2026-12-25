@@ -2,7 +2,7 @@
   function format(state, now = Date.now()) {
     const model = state.model ? ` · ${state.model} / ${state.reasoning}` : '';
     const seconds = Math.max(0, Math.floor((now - (state.stageStartedAt || now)) / 1000));
-    if (state.status === 'idle') return 'Готово к оценке. Нужны bridge и вход в Codex.';
+    if (state.status === 'idle') return 'Нажмите «Оценить страницу» в списке вакансий LinkedIn.';
     if (state.status === 'stopping') return 'Останавливаем…';
     if (state.status === 'running') {
       if (state.stage === 'evaluating') return `Оцениваем ${state.batchSize} вакансий · Пакет ${state.batch}/${state.batchCount} · ${seconds} с${model}`;

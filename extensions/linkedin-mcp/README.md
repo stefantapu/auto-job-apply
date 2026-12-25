@@ -24,7 +24,14 @@ For Sheets, select one writable cell and finish any active edit before sending. 
 
 ## Assess the current results page
 
-With the bridge running and paired, sign in to the Codex CLI and create a local `profile/candidate-profile.md` from the [sample profile](../../profile/candidate-profile.example.md). Click **Оценить страницу** to collect full descriptions and score fit. The scan displays progress and a Stop button, and saved results appear as badges on job cards.
+Manual assessment uses [Sign in with ChatGPT](https://developers.openai.com/siwc/token-sharing-open-source/) with permission to use an eligible ChatGPT plan. It works with MCP disconnected and the bridge stopped.
+
+1. On Windows with Node.js 22+, run `powershell -NoProfile -File manual/install.ps1` once from this folder. The installer registers a native messaging host for this unpacked extension in the current Windows account. The browser starts and stops the helper automatically. Moving the folder changes its extension ID. Unregister the old installation with `manual/install.ps1 -Uninstall` before moving it. If needed, supply the ID displayed in the browser using `-ExtensionId`.
+2. Reload the extension in Brave or Chrome, accept native messaging permission if prompted, and refresh LinkedIn Jobs. Keep your existing `profile/candidate-profile.md` or create one from the [sample](../../profile/candidate-profile.example.md).
+3. Click **Войти через ChatGPT** in the extension and approve ChatGPT plan usage. The browser returns to a temporary loopback address. Close that tab after confirmation. Use **Профиль и критерии оценки** to review your settings. If the saved model is unavailable, select one from the account catalog and save.
+4. Click **Оценить страницу** on LinkedIn. The extension collects full descriptions and shows progress, a Stop button and score badges. Only uncached jobs are sent to OpenAI. Usage counts toward your [ChatGPT plan limits](https://chatgpt.com/settings/usage).
+
+**Выйти** revokes the selected session and clears its local tokens. To remove the helper, sign out of each account and run `powershell -NoProfile -File manual/install.ps1 -Uninstall`. This preserves profiles, registration identifiers and cached scores.
 
 The eye button toggles score filtering. A crossed-out eye means the filter is active. Open the gear to set the threshold, choose whether to show unassessed jobs and errors, or view completed run totals and token counts. [Assessment setup and behavior](mcp/README.md#page-assessment)
 

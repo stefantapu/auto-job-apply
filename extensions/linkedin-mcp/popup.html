@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="ru">
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -10,11 +10,27 @@
     <main class="popup">
       <header class="popup-header">
         <img src="icons/icon48.png" width="40" height="40" alt="">
-        <div><p class="eyebrow">LOCAL APPLICATION TOOLS</p><h1>Auto Job Apply — LinkedIn MCP</h1></div>
+        <div><p class="eyebrow">LINKEDIN JOBS</p><h1>Auto Job Apply</h1></div>
       </header>
-      <p class="intro">Review, apply, copy and save from the job page.</p>
+      <section id="chatAccount" aria-label="Подключение ChatGPT">
+        <strong>ChatGPT</strong>
+        <p id="accountStatus" role="status">Проверяем подключение…</p>
+        <select id="accounts" aria-label="Аккаунт ChatGPT" hidden></select>
+        <button id="login" class="primary-button" type="button" data-oai-siwc-button disabled>Войти через ChatGPT</button>
+        <button id="cancelLogin" type="button" hidden>Отменить вход</button>
+        <div class="account-links">
+          <a href="https://chatgpt.com/settings/usage" target="_blank" rel="noopener noreferrer">Лимиты ChatGPT ↗</a>
+          <button id="logout" type="button" hidden>Выйти</button>
+        </div>
+      </section>
+      <dialog id="welcome">
+        <strong>ChatGPT подключён</strong>
+        <p>Оценка отправляет профиль, критерии и вакансии в OpenAI и расходует лимиты тарифа ChatGPT. Их можно изменить в <a href="https://chatgpt.com/settings/usage" target="_blank" rel="noopener noreferrer">настройках ChatGPT</a>.</p>
+        <form method="dialog"><button class="primary-button">Понятно</button></form>
+      </dialog>
       <section class="assessment-settings" aria-label="Оценка вакансий">
-        <button id="stopAssessment" class="primary-button" type="button" disabled>Остановить</button>
+        <button id="assessmentPreview" class="primary-button" type="button">Профиль и критерии оценки ↗</button>
+        <button id="stopAssessment" class="primary-button" type="button" hidden disabled>Остановить</button>
         <p id="assessmentStatus" class="status" role="status">Проверяем подключение…</p>
         <label for="minimumScore">Показывать от, %</label>
         <input id="minimumScore" type="number" min="0" max="100" step="1" value="70">
@@ -54,15 +70,21 @@
           <div><dt>Hide / Restore job</dt><dd>Hide or restore the current job in LinkedIn.</dd></div>
         </dl>
       </details>
+      <details class="quick-guide">
+        <summary>Автоподача через MCP</summary>
+        <div class="mcp-options">
       <label class="setting-title" for="mcpToken">Local MCP pairing key</label>
       <input id="mcpToken" type="password" autocomplete="off" spellcheck="false" placeholder="Paste key to enable MCP">
       <button id="saveMcp" class="primary-button" type="button">Connect MCP</button>
       <button id="disconnectMcp" class="primary-button" type="button">Disconnect MCP</button>
       <p id="mcpStatus" class="status" role="status">MCP disabled</p>
+        </div>
+      </details>
       <footer>Use the action buttons on the job page.</footer>
     </main>
     <script src="popup.js"></script>
     <script src="assessment-progress.js"></script>
+    <script src="account-popup.js"></script>
     <script src="assessment-popup.js"></script>
   </body>
 </html>

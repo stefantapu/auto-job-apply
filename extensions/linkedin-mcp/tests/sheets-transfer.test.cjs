@@ -166,16 +166,18 @@ test('two sends advance one row each, keeping multiline payloads intact', async 
   assert.equal(page.selected, 'A962');
 });
 
-test('moving down uses the grid even when programmatic name-box navigation is unavailable', async () => {
-  const page = sheetPage({ nameBoxNavigation: false });
-  assert.equal((await page.send()).ok, true);
-  assert.equal(page.selected, 'A961');
-});
-
-test('a different formula-editor representation does not block moving down after paste', async () => {
-  const page = sheetPage({ formulaSuffix: '\n' });
-  assert.equal((await page.send()).ok, true);
-  assert.equal(page.selected, 'A961');
+test('grid paste advances one row independently of name-box navigation and formula-bar updates', async () => {
+  for (const [name, options] of [
+    ['name-box navigation disabled', { nameBoxNavigation: false }],
+    ['extra newline in formula bar', { formulaSuffix: '\n' }],
+    ['stale formula bar', { staleFormula: true }]
+  ]) {
+    const page = sheetPage(options);
+    assert.equal((await page.send()).ok, true, name);
+    assert.equal(page.cells.get('A960'), payload, name);
+    assert.equal(page.selected, 'A961', name);
+    assert.equal(page.pastes, 1, name);
+  }
 });
 
 test('navigation reaches the parent grid when the text-event iframe ignores arrows', async () => {
@@ -203,13 +205,6 @@ test('a failed native paste is not reported as saved', async () => {
   const page = sheetPage({ paste: false });
   assert.equal((await page.send()).code, 'SHEETS_PASTE_FAILED');
   assert.equal(page.cells.get('A960'), 'Old value');
-});
-
-test('a stale formula-bar DOM does not block navigation after native paste succeeds', async () => {
-  const page = sheetPage({ staleFormula: true });
-  assert.equal((await page.send()).ok, true);
-  assert.equal(page.cells.get('A960'), payload);
-  assert.equal(page.selected, 'A961');
 });
 
 test('a saved cell with failed next-row selection returns a distinct partial result', async () => {

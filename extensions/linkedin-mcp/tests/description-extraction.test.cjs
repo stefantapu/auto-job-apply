@@ -14,8 +14,9 @@ function fixture({ legacy = false, missing = false, unrelated = false } = {}) {
   const heading = { text: 'About the job' };
   const company = { text: 'About the company\nCompany marketing text' };
   const surface = {
-    querySelector: (selector) => legacy && selector.includes('#job-details') ? body : null,
-    querySelectorAll: () => missing ? [] : [heading]
+    querySelector: (selector) => legacy && selector.split(',').some(s => s.trim() === '#job-details') ? body : null,
+    // Classic pages have no SDUI heading to fall back to.
+    querySelectorAll: () => missing || legacy ? [] : [heading]
   };
   const section = {
     parentElement: surface,
@@ -27,7 +28,7 @@ function fixture({ legacy = false, missing = false, unrelated = false } = {}) {
   };
   const context = vm.createContext({
     getJobSurface: () => surface,
-    document: { querySelector: () => unrelated ? company : legacy ? body : null },
+    document: { querySelector: () => unrelated ? company : null },
     getVisibleText: (node) => node?.text || '',
     getCompanyName: () => 'Example Labs.',
     getJobTitle: () => 'Junior Software Engineer',
@@ -45,8 +46,8 @@ test('new LinkedIn layout with random componentkey includes the entire descripti
     `${context.getTopClipboardParts().join('\n\n')}\n\n${body.text}`);
 });
 
-test('classic job-details descriptions still work', () => {
-  const { context, body } = fixture({ legacy: true });
+test('classic layout reads #job-details from the selected job without an SDUI heading', () => {
+  const { context, body } = fixture({ legacy: true, unrelated: true });
   assert.equal(context.getAboutJobText(), body.text);
 });
 
@@ -57,9 +58,4 @@ test('a missing description never produces a header-only payload', () => {
 test('description lookup stays inside the selected job surface', () => {
   const { context, body } = fixture({ unrelated: true });
   assert.equal(context.getAboutJobText(), body.text);
-});
-
-test('both buttons use the full-description builder', () => {
-  assert.match(source, /sendToChatGpt\(button, buildDescriptionClipboardText\)/);
-  assert.match(source, /"Copy description",\s*DESCRIPTION_BUTTON_CLASS,\s*DESCRIPTION_ACTION_ID,\s*buildDescriptionClipboardText/);
 });

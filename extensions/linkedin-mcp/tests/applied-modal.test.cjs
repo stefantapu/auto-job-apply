@@ -27,8 +27,8 @@ function setup({ kind = 'dialog', text = sentText, enabled = true, visible = tru
   const modalRoot = {
     querySelectorAll: (selector) => {
       if (selector === 'button') return [button];
-      if (kind === 'legacy') return [modal];
-      if (kind === 'dialog' && /(^|,\s*)dialog\b/.test(selector)) return [modal];
+      if (kind === 'legacy' && selector.includes('.artdeco-modal')) return [modal];
+      if (kind === 'dialog' && selector.split(',').some(s => /^dialog(?:\[open\])?$/.test(s.trim()))) return [modal];
       if (kind === 'aria-modal' && selector.includes('[aria-modal="true"]')) return [modal];
       return [];
     }
@@ -95,10 +95,17 @@ for (const kind of ['legacy', 'dialog', 'aria-modal']) {
   });
 }
 
-test('falls back to Not now when the dialog has no Dismiss button', () => {
-  const fixture = setup({ dismissButton: false });
-  fixture.dismiss();
-  assert.equal(fixture.clicks(), 1);
+const shortConfirmation = 'Your application was sent to Capitole! Next, continue your search';
+test('falls back to Not now for native and legacy confirmations without Dismiss', () => {
+  for (const [kind, text] of [
+    ['dialog', sentText],
+    ['dialog', shortConfirmation],
+    ['legacy', 'Added to your applied jobs Next, continue your search']
+  ]) {
+    const fixture = setup({ kind, text, dismissButton: false });
+    assert.equal(fixture.dismiss(), 1, text);
+    assert.equal(fixture.clicks(), 1, text);
+  }
 });
 
 test('dismisses during the mutation callback, before a timer can allow a paint', () => {
@@ -111,16 +118,19 @@ test('dismisses during the mutation callback, before a timer can allow a paint',
   assert.equal(fixture.clicks(), 1);
 });
 
-for (const [name, options] of [
-  ['toggle off', { enabled: false }],
-  ['hidden confirmation', { visible: false }],
-  ['disabled dismissal', { disabled: true }],
-  ['application form', { text: 'Submit your application to Modjo! Next, continue your search' }],
-  ['unrelated dialog', { text: 'There are more jobs similar to this one. Not now' }]
+for (const [name, options, text, fallbackText] of [
+  ['toggle off', { enabled: false }, sentText, shortConfirmation],
+  ['hidden confirmation', { visible: false }, sentText, shortConfirmation],
+  ['disabled dismissal', { disabled: true }, sentText, shortConfirmation],
+  ['application form', {}, 'Submit your application to Modjo! Next, continue your search', 'Apply to Capitole Next, continue your search'],
+  ['unrelated dialog', {}, 'There are more jobs similar to this one. Not now', 'Discard your application? Not now']
 ]) {
   test(`leaves ${name} untouched`, () => {
-    const fixture = setup(options);
-    fixture.dismiss();
-    assert.equal(fixture.clicks(), 0);
+    for (const dismissButton of [true, false]) {
+      const fixture = setup({ ...options, dismissButton, text: dismissButton ? text : fallbackText });
+      const label = dismissButton ? 'Dismiss' : 'Not now';
+      assert.equal(fixture.dismiss(), 0, label);
+      assert.equal(fixture.clicks(), 0, label);
+    }
   });
 }
